@@ -10,7 +10,7 @@ def updateQ(
     gyro: np.ndarray,
     acc: np.ndarray,
     mag: np.ndarray,
-    sample_rate: float
+    dt: float
 ):
     
     newQ = mg.updateMARG(
@@ -18,7 +18,7 @@ def updateQ(
         gyr=gyro,
         acc=acc,
         mag=mag,
-        dt=sample_rate,
+        dt=dt,
     )
 
     return newQ

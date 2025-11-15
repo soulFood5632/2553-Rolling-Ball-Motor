@@ -1,23 +1,23 @@
 
-#include <Arduino.h>
+// #include <Arduino.h>
 
-void setup() {
-    Serial.begin(11520);
-    Serial.println("Hello from ESP32-PICO-KIT!");
-}
+// void setup() {
+//     Serial.begin(115200);
+//     Serial.println("Hello from ESP32-PICO-KIT!");
+// }
 
-void loop() {
-    Serial.printf("Random value: %08X\n", esp_random());
-    delay(1000);
-}
+// void loop() {
+//     Serial.printf("Random value: %08X\n", esp_random());
+//     delay(1000);
+// }
 
 #include <Arduino.h>
 #include <Wire.h>
 #include <NimBLEDevice.h>
-#include <SparkFun_ICM_20948.h>
+#include <ICM20948_WE.h>
 
 #define IMU_ADDRESS 0x68   // Default I2C address for ICM-20948
-ICM_20948_I2C imu;
+ICM20948_WE myIMU = ICM20948_WE(IMU_ADDRESS);
 
 static NimBLECharacteristic *pCharacteristic;
 bool deviceConnected = false;
@@ -52,13 +52,37 @@ class ConnCallbacks : public NimBLEServerCallbacks {
 
 void setupIMU() {
     Wire.begin();
-    if (imu.begin(Wire, IMU_ADDRESS) != ICM_20948_Stat_Ok) {
-        Serial.println("IMU not detected");
-        while (1);
-    }
 
-    imu.initializeDMP();  // Optional: Enable Digital Motion Processor
-    Serial.println("IMU initialized");
+    if(!myIMU.init()) {
+    Serial.println("ICM20948 does not respond");
+  }
+  else {
+    Serial.println("ICM20948 is connected");
+  }
+
+      if (!myIMU.initMagnetometer()) {
+        
+    Serial.println("Magnetometer does not respond");
+  }
+  else {
+    Serial.println("Magnetometer is connected");
+  }
+
+
+  myIMU.setMagOpMode(AK09916_CONT_MODE_100HZ);
+
+  myIMU.setAccDLPF(ICM20948_DLPF_6); 
+  myIMU.setGyrDLPF(ICM20948_DLPF_6);  
+    
+
+  
+  
+
+  
+
+  deviceConnected = true;
+  delay(10);
+
 }
 
 void setupBLE() {
@@ -84,30 +108,42 @@ void setup() {
     Serial.begin(115200);
     setupIMU();
     setupBLE();
+    delay(100);
 }
 
 void loop() {
+
+    xyzFloat acceleration;
+    xyzFloat gyroscope;
+    xyzFloat magentometer;
+
     if (deviceConnected) {
-        imu.getAGMT();  // Read accelerometer, gyro, magnetometer, temperature
+        myIMU.readSensor();  // Read accelerometer, gyro, magnetometer, temperature
+
+        myIMU.getGValues(&acceleration);
+        myIMU.getGyrValues(&gyroscope);
+        myIMU.getMagValues(&magentometer);
+
+        float tempurature = myIMU.getTemperature();
 
         imuData.timestamp_ms = millis();
-        imuData.acc[0] = imu.accX();
-        imuData.acc[1] = imu.accY();
-        imuData.acc[2] = imu.accZ();
-        imuData.gyr[0] = imu.gyrX();
-        imuData.gyr[1] = imu.gyrY();
-        imuData.gyr[2] = imu.gyrZ();
-        imuData.mag[0] = imu.magX();
-        imuData.mag[1] = imu.magY();
-        imuData.mag[2] = imu.magZ();
-        imuData.temp = imu.temp();
+        imuData.acc[0] = acceleration.x;
+        imuData.acc[1] = acceleration.y;
+        imuData.acc[2] = acceleration.z;
+        imuData.gyr[0] = gyroscope.x;
+        imuData.gyr[1] = gyroscope.y;
+        imuData.gyr[2] = gyroscope.z;
+        imuData.mag[0] = magentometer.x;
+        imuData.mag[1] = magentometer.y;
+        imuData.mag[2] = magentometer.z;
+        imuData.temp = tempurature;
 
         // Send binary IMU data over BLE
         pCharacteristic->setValue((uint8_t*)&imuData, sizeof(imuData));
         pCharacteristic->notify();
 
         // Debug print
-        Serial.printf("T=%u ms | Acc: %.2f,%.2f,%.2f | Gyr: %.2f,%.2f,%.2f | Mag: %.2f,%.2f,%.2f | Temp: %.2f\n",
+        Serial.printf("T=%u ms | Acc: %.2f,%.2f,%.2f | Gyr: %.2f,%.2f,%.2f | Mag: %.2f,%.2f,%.2f | Temp: %.10f\n",
             imuData.timestamp_ms,
             imuData.acc[0], imuData.acc[1], imuData.acc[2],
             imuData.gyr[0], imuData.gyr[1], imuData.gyr[2],
@@ -115,7 +151,7 @@ void loop() {
             imuData.temp
         );
 
-        delay(100);  // 10Hz rate
+        delay(10);  // 10Hz rate
     }
 }
 

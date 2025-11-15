@@ -1,12 +1,13 @@
-from control.orientation.quaternion import updateQ
+from control.orientation.quaternion import updateQ, generate_sweep_quaternions
 from control.orientation.viewer import Viewer
 from control.orientation.bluetooth import IMUClient
+
 import asyncio
 import numpy as np
 
 import logging 
 
-logging.basicConfig(level=logging.INFO)
+# logging.basicConfig(level=logging.INFO)
 
 
 logger = logging.getLogger(__name__)
@@ -31,10 +32,30 @@ async def main():
                 last_entry = entry.timestamp_ms
                 continue
             
-            newQ = updateQ(Q, gyro=np.array(entry.gyr), acc=np.array(entry.acc), mag=np.array(entry.mag), sample_rate=(entry.timestamp_ms - last_entry)/1000)
+            newQ = updateQ(
+                Q,
+                gyro=np.radians(np.array(entry.gyr)),
+                acc=np.array(entry.acc),
+                mag=np.array(entry.mag),
+                dt=(entry.timestamp_ms - last_entry)/1000
+            )
             
             
-            viewer.update_orientation(newQ)
+            Q = newQ
+            
+            print(entry.timestamp_ms - last_entry)
+            
+            last_entry = entry.timestamp_ms
+            
+            viewer.update_orientation(np.array([newQ[1], newQ[2], newQ[3], newQ[0]]))
+            
+
+
+        
+        
+      
+
             
 if __name__ == "__main__":
     asyncio.run(main())
+
