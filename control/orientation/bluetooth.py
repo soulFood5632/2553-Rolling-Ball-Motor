@@ -33,6 +33,17 @@ class IMUData:
             mag=unpacked[7:10],
             temp=unpacked[10],
         )
+        
+    def to_dict(self):
+        d = asdict(self)
+        # Convert tuples → lists (JSON can't handle tuples)
+        d["acc"] = list(self.acc)
+        d["gyr"] = list(self.gyr)
+        d["mag"] = list(self.mag)
+        return d
+        
+
+        
 
 
 # -------------------------------

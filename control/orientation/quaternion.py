@@ -1,27 +1,153 @@
 import numpy as np
-from ahrs.filters import Madgwick
+from ahrs.filters import Madgwick, AngularRate
 from scipy.spatial.transform import Rotation as R
 import time
 
-mg = Madgwick()
 
-def updateQ(
-    currentQ: np.ndarray,
-    gyro: np.ndarray,
-    acc: np.ndarray,
-    mag: np.ndarray,
-    dt: float
-):
+
+class CorrectionAlgorithm():
+    @classmethod
+    def name(cls) -> str: ...
+        
+    def update(
+        self,
+        currentQ: np.ndarray,
+        gyro: np.ndarray,
+        acc: np.ndarray,
+        mag: np.ndarray,
+        dt: float
+    ) -> np.ndarray: ...
     
-    newQ = mg.updateMARG(
-        currentQ,
-        gyr=gyro,
-        acc=acc,
-        mag=mag,
-        dt=dt,
-    )
+class MARG(CorrectionAlgorithm):
+    def __init__(self, gain=3) -> None:
+        self.mg = Madgwick(gain=gain)
+        
+    @classmethod
+    def name(cls):
+        return "MARG"
+    
 
-    return newQ
+    def update(
+        self,
+        currentQ: np.ndarray,
+        gyro: np.ndarray,
+        acc: np.ndarray,
+        mag: np.ndarray,
+        dt: float
+    ):
+        
+        newQ = self.mg.updateMARG(
+            currentQ,
+            gyr=gyro,
+            acc=acc,
+            mag=mag,
+            dt=dt,
+        )
+
+        return newQ
+    
+class MARGWithReset(CorrectionAlgorithm):
+    def __init__(self, gain=3) -> None:
+        self.mg = Madgwick(gain=gain)
+        
+    @classmethod
+    def name(cls):
+        return "MARG With Reset"
+    
+
+    def update(
+        self,
+        currentQ: np.ndarray,
+        gyro: np.ndarray,
+        acc: np.ndarray,
+        mag: np.ndarray,
+        dt: float
+    ):
+        
+        newQ = self.mg.updateMARG(
+            currentQ,
+            gyr=gyro,
+            acc=acc,
+            mag=mag,
+            dt=dt,
+        )
+
+        return newQ
+    
+    
+class AG(CorrectionAlgorithm):
+    
+    def __init__(self, gain=3) -> None:
+        self.mg = Madgwick(gain=gain)
+    
+    @classmethod
+    def name(cls):
+        return "AG"
+    
+    def update(
+        self,
+        currentQ: np.ndarray,
+        gyro: np.ndarray,
+        acc: np.ndarray,
+        mag: np.ndarray,
+        dt: float
+    ):
+        
+        newQ = self.mg.updateIMU(
+            currentQ,
+            gyr=gyro,
+            acc=acc,
+            dt=dt,
+        )
+
+        return newQ
+    
+class G(CorrectionAlgorithm):
+    
+    def __init__(self) -> None:
+        self.ar = AngularRate()
+    
+    @classmethod
+    def name(cls):
+        return "G"
+    
+    def update(
+        self,
+        currentQ: np.ndarray,
+        gyro: np.ndarray,
+        acc: np.ndarray,
+        mag: np.ndarray,
+        dt: float
+    ):
+        
+        newQ = self.ar.update(
+            currentQ,
+            gyr=gyro,
+            dt=dt,
+        )
+
+        return newQ
+    
+class Dumb(CorrectionAlgorithm):
+    
+    
+    
+    @classmethod
+    def name(cls):
+        return "Dumb"
+    
+    def update(
+        self,
+        currentQ: np.ndarray,
+        gyro: np.ndarray,
+        acc: np.ndarray,
+        mag: np.ndarray,
+        dt: float
+    ):
+        
+        return currentQ
+
+
 
 
 
